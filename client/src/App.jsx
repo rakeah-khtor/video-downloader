@@ -226,31 +226,39 @@ function App() {
       console.log(endpoint);
 
       const res = await fetch(endpoint);
+      const contentType = res.headers.get("content-type") || "";
+      const data = contentType.includes("application/json")
+        ? await res.json()
+        : await res.text();
 
-      console.log(res);
-
-      const data = await res.json();
-
-      if (res.ok) {
+      if (res.ok && data && data.success) {
         setMediaInfo(data);
+        setError("");
       } else {
-        setError(
-          data.error ||
-            "Failed to fetch media. The content might be private or the URL incorrect."
-        );
+        const message =
+          (typeof data === "object" && data.error) ||
+          (typeof data === "string" && data) ||
+          "Failed to fetch media. The content might be private or the URL incorrect.";
+
+        setError(message);
+        setMediaInfo(null);
       }
     } catch (err) {
       setError(
         "Failed to fetch media. Please check your connection and make sure the backend server is running."
       );
+      setMediaInfo(null);
       console.error("Fetch error:", err);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   };
 
   const handleDownload = () => {
-    if (!url || !mediaInfo) return;
+    if (!url || !mediaInfo?.mediaUrl) {
+      setError("Please fetch media first before downloading.");
+      return;
+    }
 
     setDownloading(true);
     const downloadUrl = `http://localhost:5000/instagram/download?url=${encodeURIComponent(
@@ -268,7 +276,7 @@ function App() {
   };
 
   const isValidInstagramUrl = (url) => {
-    return /^(https?:\/\/)?(www\.)?instagram\.com\/(p|reel|stories)\/.+$/.test(
+    return /^(https?:\/\/)?(www\.)?instagram\.com\/(p|reel|stories|tv)\/.+$/.test(
       url
     );
   };
